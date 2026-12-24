@@ -135,7 +135,7 @@ export function compileCompounds<TClassName>(params: {
   };
 }
 
-function matchesCompound(
+export function matchesCompound(
   selection: readonly CompiledSelectionValue[],
   compounds: CompiledCompounds<unknown>,
   compoundIndex: number
@@ -165,16 +165,4 @@ function matchesCompound(
   }
 
   return true;
-}
-
-export function forEachMatchingCompound<TClassName>(
-  compounds: CompiledCompounds<TClassName>,
-  selection: readonly CompiledSelectionValue[],
-  callback: (className: TClassName) => void
-) {
-  for (let index = 0; index < compounds.classNames.length; index += 1) {
-    if (matchesCompound(selection, compounds, index)) {
-      callback(compounds.classNames[index]);
-    }
-  }
 }

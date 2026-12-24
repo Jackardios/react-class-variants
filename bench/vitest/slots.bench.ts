@@ -3,12 +3,14 @@ import { describe, test } from 'vitest';
 import { recipe } from '../../src';
 import {
   complexSlotConfig,
+  compoundSlotConfig,
   simpleSlotConfig,
   slotScenarioInputs,
 } from '../fixtures/slots.mjs';
 
 const simpleSlotRecipe = recipe(simpleSlotConfig);
 const complexSlotRecipe = recipe(complexSlotConfig);
+const compoundSlotRecipe = recipe(compoundSlotConfig);
 const simplePreparedSlots = simpleSlotRecipe(slotScenarioInputs.simple);
 const complexPreparedSlots = complexSlotRecipe(slotScenarioInputs.complex);
 
@@ -37,6 +39,25 @@ describe('slotted recipe()', () => {
         complexPreparedSlots.label();
         complexPreparedSlots.icon();
         complexPreparedSlots.badge();
+      })
+    );
+  });
+
+  test('create and call every slot', async ({ bench }) => {
+    await bench.compare(
+      bench('without compounds', () => {
+        const slots = complexSlotRecipe(slotScenarioInputs.complex);
+        slots.root();
+        slots.label();
+        slots.icon();
+        slots.badge();
+      }),
+      bench('with matching compounds', () => {
+        const slots = compoundSlotRecipe(slotScenarioInputs.complex);
+        slots.root();
+        slots.label();
+        slots.icon();
+        slots.badge();
       })
     );
   });

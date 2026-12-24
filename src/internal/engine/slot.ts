@@ -13,9 +13,17 @@ import {
   flattenUserClassName,
   validateClassNameValue,
 } from '../class-name';
-import { compileCompounds, forEachMatchingCompound } from './compounds';
+import {
+  buildSelectionKey,
+  resolveResultCacheMaxSize,
+  SLOT_RESULT_CACHE_MAX_SIZE,
+  storeResult,
+} from './cache';
+import { compileCompounds, matchesCompound } from './compounds';
 import {
   createResolvedProps,
+  createSkipKeys,
+  getNeverCopiedKeys,
   normalizeResolveOptions,
   type NormalizedResolveOptions,
   type SkipKeys,
@@ -35,9 +43,13 @@ import {
   type RuntimeSystemOptions,
   type SlotClassTable,
   type SlotCompiledRecipe,
+  type SlotSelectionState,
 } from './shared';
 
 const emptySlotClassTable: SlotClassTable = [];
+// Slots objects inherit nothing by name, like a null-prototype record, but keep
+// V8 fast properties.
+const slotsPrototype: object = /* @__PURE__ */ Object.create(null);
 
 function normalizeSlotLeaf(
   value: ClassNameValue | undefined,
@@ -214,6 +226,12 @@ export function compileSlotRecipe(
     compounds,
     merge: options.merge,
     mode: 'slot',
+    resultCacheMaxSize: resolveResultCacheMaxSize(
+      validate,
+      options.merge,
+      options.cache,
+      SLOT_RESULT_CACHE_MAX_SIZE
+    ),
     runtime: options.runtime,
     slotIndex: compiledBase.slotIndex,
     slotNames: compiledBase.slotNames,
@@ -281,46 +299,89 @@ export function validateSlotOverride(
   }
 }
 
+// The class tables one selection applies, in output order. Collected once per
+// selection, so every slot only joins classes instead of matching again.
+function collectSlotTables(
+  compiled: SlotCompiledRecipe,
+  selection: readonly CompiledSelectionValue[]
+): SlotClassTable[] {
+  const tables: SlotClassTable[] = [];
+  const { compounds, variantTable } = compiled;
+  if (compiled.base.length !== 0) tables.push(compiled.base);
+
+  for (let index = 0; index < variantTable.length; index += 1) {
+    const table = readVariantClassName(variantTable[index], selection[index]);
+    if (table !== undefined && table.length !== 0) tables.push(table);
+  }
+
+  for (let index = 0; index < compounds.classNames.length; index += 1) {
+    if (matchesCompound(selection, compounds, index)) {
+      const table = compounds.classNames[index];
+      if (table.length !== 0) tables.push(table);
+    }
+  }
+
+  return tables;
+}
+
+// Looks up or builds the state of one selection. Cached under the same
+// conditions as root results: a pure `merge` is set and validation is off.
+export function getSlotSelectionState(
+  compiled: SlotCompiledRecipe,
+  selection: readonly CompiledSelectionValue[]
+): SlotSelectionState {
+  if (!compiled.resultCacheMaxSize) {
+    return {
+      merged: undefined,
+      tables: collectSlotTables(compiled, selection),
+    };
+  }
+
+  const key = buildSelectionKey(selection);
+  return (
+    compiled.resultCache?.get(key) ??
+    storeResult(compiled, key, {
+      merged: [],
+      tables: collectSlotTables(compiled, selection),
+    })
+  );
+}
+
 export function resolveSlotClassName(
   compiled: SlotCompiledRecipe,
   slotIndex: number,
-  selection: readonly CompiledSelectionValue[],
+  state: SlotSelectionState,
   slotClassNames: SlotClassTable,
   className?: ClassNameValue
 ) {
-  let output = readSlotClassName(compiled.base, slotIndex) ?? '';
+  const slotClassName = readSlotClassName(slotClassNames, slotIndex);
+  const userClassName = flattenUserClassName(
+    'slot input.className',
+    className,
+    compiled.validate
+  );
+  // Only class names without per-call additions are shared.
+  const merged = slotClassName || userClassName ? undefined : state.merged;
+  const cached = merged?.[slotIndex];
+  if (cached !== undefined) return cached;
 
-  for (let index = 0; index < compiled.variantTable.length; index += 1) {
-    output = appendClassName(
-      output,
-      readSlotClassName(
-        readVariantClassName(compiled.variantTable[index], selection[index]),
-        slotIndex
-      )
-    );
+  const { tables } = state;
+  let output = '';
+
+  for (let index = 0; index < tables.length; index += 1) {
+    output = appendClassName(output, tables[index][slotIndex]);
   }
 
-  forEachMatchingCompound(compiled.compounds, selection, compoundClassName => {
-    output = appendClassName(
-      output,
-      readSlotClassName(compoundClassName, slotIndex)
-    );
-  });
+  output = appendClassName(output, slotClassName);
+  output = appendClassName(output, userClassName);
 
-  output = appendClassName(
-    output,
-    readSlotClassName(slotClassNames, slotIndex)
-  );
-  output = appendClassName(
-    output,
-    flattenUserClassName('slot input.className', className, compiled.validate)
-  );
-
-  return compiled.merge ? compiled.merge(output) : output;
+  if (compiled.merge) output = compiled.merge(output);
+  if (merged) merged[slotIndex] = output;
+  return output;
 }
 
 // `styled()` view path: className and slotClassNames stay out of the host
-// props (the skip record and the slot copy rule drop them).
+// props (the skip record drops them).
 export function resolveSlotViewState(
   compiled: SlotCompiledRecipe,
   input: Record<string, unknown>,
@@ -333,6 +394,7 @@ export function resolveSlotViewState(
     props: createResolvedProps(compiled, input, options, selection, skip),
     selection,
     slotClassNames: resolveTopLevelSlotClassNames(compiled, input),
+    state: getSlotSelectionState(compiled, selection),
     variants: materializeSelection(compiled, selection),
   };
 }
@@ -340,37 +402,48 @@ export function resolveSlotViewState(
 export function createSlotRenderers(
   compiled: SlotCompiledRecipe,
   selection: readonly CompiledSelectionValue[],
-  slotClassNames: SlotClassTable
+  slotClassNames: SlotClassTable,
+  state: SlotSelectionState
 ) {
-  const slots =
-    createNullProtoRecord<(input?: Record<string, unknown>) => string>();
+  const slots: Record<string, (input?: Record<string, unknown>) => string> =
+    Object.create(slotsPrototype);
 
   for (
     let slotIndex = 0;
     slotIndex < compiled.slotNames.length;
     slotIndex += 1
   ) {
-    slots[compiled.slotNames[slotIndex]] = input =>
-      input
-        ? resolveSlotClassName(
-            compiled,
-            slotIndex,
-            overrideSelection(compiled, selection, input),
-            slotClassNames,
-            input.className as ClassNameValue | undefined
-          )
-        : resolveSlotClassName(compiled, slotIndex, selection, slotClassNames);
+    slots[compiled.slotNames[slotIndex]] = input => {
+      if (!input) {
+        return resolveSlotClassName(compiled, slotIndex, state, slotClassNames);
+      }
+
+      const nextSelection = overrideSelection(compiled, selection, input);
+      return resolveSlotClassName(
+        compiled,
+        slotIndex,
+        nextSelection === selection
+          ? state
+          : getSlotSelectionState(compiled, nextSelection),
+        slotClassNames,
+        input.className as ClassNameValue | undefined
+      );
+    };
   }
 
   return slots;
 }
 
 export function createSlotRecipe(compiled: SlotCompiledRecipe): AnyRecipe {
+  let skipKeys: SkipKeys | undefined;
   const slotRecipe = ((input?: Record<string, unknown>) => {
+    const selection = compiled.runtime.select(compiled, input, false);
+
     return createSlotRenderers(
       compiled,
-      compiled.runtime.select(compiled, input, false),
-      resolveTopLevelSlotClassNames(compiled, input)
+      selection,
+      resolveTopLevelSlotClassNames(compiled, input),
+      getSlotSelectionState(compiled, selection)
     );
   }) as SlotRecipe & {
     resolve: SlotRecipe['resolve'];
@@ -391,12 +464,14 @@ export function createSlotRecipe(compiled: SlotCompiledRecipe): AnyRecipe {
         compiled,
         input,
         normalizedOptions,
-        selection
+        selection,
+        (skipKeys ??= createSkipKeys(getNeverCopiedKeys(compiled)))
       ) as SlotResolveResult<AnySlotRecipe, TInput, TOptions>['resolvedProps'],
       slots: createSlotRenderers(
         compiled,
         selection,
-        resolveTopLevelSlotClassNames(compiled, input)
+        resolveTopLevelSlotClassNames(compiled, input),
+        getSlotSelectionState(compiled, selection)
       ),
       variants: materializeSelection(compiled, selection) as SlotResolveResult<
         AnySlotRecipe,

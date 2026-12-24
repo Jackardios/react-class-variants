@@ -121,6 +121,29 @@ export const complexSlotConfig = /** @type {const} */ ({
   },
 });
 
+export const compoundSlotConfig = /** @type {const} */ ({
+  ...complexSlotConfig,
+  compoundVariants: [
+    {
+      tone: 'primary',
+      size: 'lg',
+      className: { root: 'px-6', label: 'font-semibold' },
+    },
+    {
+      tone: ['danger', 'secondary'],
+      size: 'lg',
+      className: { root: 'px-7', badge: 'px-2' },
+    },
+    { tone: 'danger', disabled: true, className: { icon: 'opacity-60' } },
+    {
+      emphasis: 'loud',
+      size: ['sm', 'md'],
+      className: { root: 'ring-1' },
+    },
+    { tone: 'danger', emphasis: 'loud', className: { label: 'font-bold' } },
+  ],
+});
+
 export function makeSimpleSlotConfig() {
   return {
     slots: {

@@ -57,19 +57,16 @@ test('root resolve with bounded rotating className', async ({ bench }) => {
   );
 });
 
-// Slotted recipes are not cached (root-only cache): both configs run merge per
-// slot, so this measures raw slot resolution and confirms the cache flag adds no
-// overhead to the slot path.
-test('slot resolve with twMerge (4 slots, not cached)', async ({ bench }) => {
+test('slot resolve with twMerge (4 slots)', async ({ bench }) => {
   await bench.compare(
-    bench('default config (merge per slot)', () => {
+    bench('cached (repeated selection → hit)', () => {
       const slots = cachedSlots(slotScenarioInputs.complex);
       slots.root();
       slots.label();
       slots.icon();
       slots.badge();
     }),
-    bench('cache:false (merge per slot)', () => {
+    bench('uncached (merge per slot call)', () => {
       const slots = uncachedSlots(slotScenarioInputs.complex);
       slots.root();
       slots.label();

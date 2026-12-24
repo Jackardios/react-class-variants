@@ -66,8 +66,17 @@ export type RootCompiledRecipe = CompiledRecipeBase<string> & {
 export type SlotCompiledRecipe = CompiledRecipeBase<SlotClassTable> & {
   base: SlotClassTable;
   mode: 'slot';
+  resultCache?: Map<string, SlotSelectionState>;
+  resultCacheMaxSize: number;
   slotIndex: Readonly<Record<string, number>>;
   slotNames: readonly string[];
+};
+
+// What one selection resolves to: the class tables it applies, and (with the
+// result cache on) the merged class name of each slot rendered so far.
+export type SlotSelectionState = {
+  readonly merged: string[] | undefined;
+  readonly tables: readonly SlotClassTable[];
 };
 
 export type CompiledRecipe = RootCompiledRecipe | SlotCompiledRecipe;

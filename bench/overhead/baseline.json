@@ -1,13 +1,13 @@
 {
   "bundles": {
     "recipeOnly": {
-      "gzipBytes": 3817
+      "gzipBytes": 3992
     },
     "slottedRecipe": {
-      "gzipBytes": 3852
+      "gzipBytes": 4029
     },
     "component": {
-      "gzipBytes": 5920
+      "gzipBytes": 6172
     }
   }
 }

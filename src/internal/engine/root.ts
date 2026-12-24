@@ -16,11 +16,14 @@ import {
 import {
   buildRootResultCacheKey,
   resolveResultCacheMaxSize,
+  ROOT_RESULT_CACHE_MAX_SIZE,
   storeResult,
 } from './cache';
-import { compileCompounds, forEachMatchingCompound } from './compounds';
+import { compileCompounds, matchesCompound } from './compounds';
 import {
   createResolvedProps,
+  createSkipKeys,
+  getNeverCopiedKeys,
   normalizeResolveOptions,
   type NormalizedResolveOptions,
   type SkipKeys,
@@ -76,7 +79,8 @@ export function compileRootRecipe(
     resultCacheMaxSize: resolveResultCacheMaxSize(
       validate,
       options.merge,
-      options.cache
+      options.cache,
+      ROOT_RESULT_CACHE_MAX_SIZE
     ),
     runtime: options.runtime,
     validate,
@@ -114,9 +118,12 @@ function resolveRootClassName(
     );
   }
 
-  forEachMatchingCompound(compiled.compounds, selection, compoundClassName => {
-    className = appendClassName(className, compoundClassName);
-  });
+  const { compounds } = compiled;
+  for (let index = 0; index < compounds.classNames.length; index += 1) {
+    if (matchesCompound(selection, compounds, index)) {
+      className = appendClassName(className, compounds.classNames[index]);
+    }
+  }
 
   className = appendClassName(className, userClassName);
   const merged = compiled.merge ? compiled.merge(className) : className;
@@ -169,6 +176,7 @@ export function resolveRootViewState(
 }
 
 export function createRootRecipe(compiled: RootCompiledRecipe): AnyRecipe {
+  let skipKeys: SkipKeys | undefined;
   const rootRecipe = ((input?: Record<string, unknown>) =>
     resolveRootClassName(compiled, input, false).className) as RootRecipe & {
     resolve: RootRecipe['resolve'];
@@ -187,7 +195,8 @@ export function createRootRecipe(compiled: RootCompiledRecipe): AnyRecipe {
       compiled,
       input,
       normalizedOptions,
-      resolved.selection
+      resolved.selection,
+      (skipKeys ??= createSkipKeys(getNeverCopiedKeys(compiled)))
     );
     resolvedProps.className = resolved.className;
 

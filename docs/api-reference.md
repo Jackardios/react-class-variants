@@ -824,17 +824,20 @@ path explicitly.
 
 ### `cache`
 
-Memoizes resolved class names of **root recipes** so repeated identical inputs
-skip variant resolution and the `merge` call entirely.
+Memoizes resolved class names so repeated identical inputs skip variant
+resolution and the `merge` call.
 
 - enabled automatically when `merge` is set and the runtime is lean (the default,
   and `validate: 'never'`); has no effect without `merge`
-- `cache: false` disables it; `cache: { maxSize }` bounds it (default `500`,
-  FIFO eviction); `maxSize: Infinity` keeps every entry, and a `maxSize` below
-  `1` disables the cache
-- **slotted recipes are not cached**: a slot resolves into several short class
-  strings, and `merge` (e.g. tailwind-merge) already keeps its own cache for
-  those, so memoizing each slot result would cost more than it saves
+- **root recipes** keep one entry per combination of variant values and
+  `className` (default `500`)
+- **slotted recipes** keep one entry per combination of variant values, holding
+  the class name of every slot rendered with it (default `100`); a slot that
+  gets a class from `slotClassNames` or the slot call's `className` runs `merge`
+  on every call
+- `cache: false` disables it; `cache: { maxSize }` bounds the entries of each
+  recipe of either kind (FIFO eviction); `maxSize: Infinity` keeps every entry,
+  and a `maxSize` below `1` disables the cache
 - never engages in strict mode (`validate: 'always'`), so validation always runs
 - assumes `merge` is a pure function of its input
 

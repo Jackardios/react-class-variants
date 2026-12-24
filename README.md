@@ -27,7 +27,7 @@ The current v2 alpha surface is built around:
 - Runtime requirements: Node.js `22.12+` and React `19`
 - TypeScript: `5.4+`; the published types are tested with TypeScript 5.4, 5.9, 6, and 7, and support `exactOptionalPropertyTypes`
 - Module format: ESM-only
-- Bundle size (minified and gzipped, React excluded): about 3.8 kB for `recipe()` alone and 5.9 kB with `styled()`. CI fails a pull request that grows the `recipe()` bundle by more than 15% or the `styled()` bundle by more than 10% over the committed baseline (see [benchmarks](./docs/benchmarks.md#pnpm-checkoverhead))
+- Bundle size (minified and gzipped, React excluded): about 4.0 kB for `recipe()` alone and 6.2 kB with `styled()`. CI fails a pull request that grows the `recipe()` bundle by more than 15% or the `styled()` bundle by more than 10% over the committed baseline (see [benchmarks](./docs/benchmarks.md#pnpm-checkoverhead))
 
 ## Installation
 
@@ -390,8 +390,9 @@ type SystemOptions = {
 
 Default root and core imports are lean and process-less safe. Use
 `defineConfig({ validate: 'always' })` when you want checked runtime behavior
-for a shared factory. With `merge` set, lean root recipes memoize their results
-(`cache`, default 500 entries); pass `cache: false` to opt out. See the
+for a shared factory. With `merge` set, lean recipes memoize their results
+(`cache`, by default 500 entries per root recipe and 100 per slotted recipe);
+pass `cache: false` to opt out. See the
 [API reference](./docs/api-reference.md#defineconfigoptions) for details.
 
 ## Utilities
