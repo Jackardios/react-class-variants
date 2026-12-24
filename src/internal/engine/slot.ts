@@ -179,10 +179,11 @@ function compileSlotBase(config: AnySlotRecipeConfig, validate: boolean) {
     );
   }
 
+  // slice() drops spare capacity (see compileVariants).
   return {
-    base: base.some(Boolean) ? base : emptySlotClassTable,
+    base: base.some(Boolean) ? base.slice() : emptySlotClassTable,
     slotIndex,
-    slotNames,
+    slotNames: slotNames.slice(),
   };
 }
 
@@ -340,9 +341,10 @@ export function getSlotSelectionState(
   const key = buildSelectionKey(selection);
   return (
     compiled.resultCache?.get(key) ??
+    // Sized exactly, because entries stay in the cache (see compileVariants).
     storeResult(compiled, key, {
-      merged: [],
-      tables: collectSlotTables(compiled, selection),
+      merged: new Array<string>(compiled.slotNames.length),
+      tables: collectSlotTables(compiled, selection).slice(),
     })
   );
 }

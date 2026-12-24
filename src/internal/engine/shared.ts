@@ -306,7 +306,9 @@ export function compileVariants<TClassName>(params: {
     }
   }
 
-  return compiledVariants;
+  // An array grown by push() keeps V8's spare capacity (17 slots from the first
+  // element on). slice() drops it from everything a recipe retains.
+  return compiledVariants.slice();
 }
 
 export function buildSelectionLean(

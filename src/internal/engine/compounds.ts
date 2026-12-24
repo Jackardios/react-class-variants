@@ -128,10 +128,11 @@ export function compileCompounds<TClassName>(params: {
     offsets.push(selectorPairs.length / 2);
   }
 
+  // slice() drops spare capacity (see compileVariants).
   return {
-    classNames,
-    offsets,
-    selectorPairs,
+    classNames: classNames.slice(),
+    offsets: offsets.slice(),
+    selectorPairs: selectorPairs.slice(),
   };
 }
 

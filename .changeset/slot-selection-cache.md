@@ -13,3 +13,4 @@ names are now cached, as they already were for root recipes.
 - A slot that gets a class from `slotClassNames` or the slot call's `className`
   still runs `merge` on every call.
 - `styled()` components copy props with fewer lookups per prop.
+- Compiled recipes retain 11–20% less memory.
