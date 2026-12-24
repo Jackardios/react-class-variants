@@ -96,7 +96,7 @@
   },
   "packageManager": "pnpm@10.34.5",
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.2",
+    "@arethetypeswrong/cli": "^0.18.6",
     "@changesets/cli": "^3.0.3",
     "@eslint/js": "^9.39.2",
     "@testing-library/dom": "^10.4.1",
@@ -106,8 +106,8 @@
     "@types/react": "^19.1.11",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^6.1.1",
-    "@vitest/coverage-v8": "5.0.2",
-    "@vitest/ui": "5.0.2",
+    "@vitest/coverage-v8": "5.0.5",
+    "@vitest/ui": "5.0.5",
     "class-variance-authority": "^0.7.1",
     "classname-variants": "^1.7.0",
     "esbuild": "0.25.9",
@@ -124,8 +124,8 @@
     "tsup": "^8.5.0",
     "typescript": "^5.9.2",
     "typescript-eslint": "^8.53.1",
-    "vite": "^8.3.1",
-    "vitest": "^5.0.2"
+    "vite": "^8.3.8",
+    "vitest": "^5.0.5"
   },
   "peerDependencies": {
     "react": "^19.0"
