@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseChangesetFile } from './check-changeset.cjs';
 import {
   extractReleaseNotes,
   git,
@@ -66,12 +67,25 @@ async function readJson(path) {
   return JSON.parse(await readFile(path, 'utf8'));
 }
 
+// An empty changeset (`changeset add --empty`) marks a PR as no-release, so on
+// its own it must not change the version; the release action skips it too.
+export function requestsRelease(filePath, contents) {
+  return parseChangesetFile(filePath, contents).releases.length > 0;
+}
+
 async function hasPendingChangesets(dir) {
   const files = (
     await git(['-C', dir, 'ls-files', '--', ':(glob).changeset/*.md'])
-  ).split('\n');
+  )
+    .split('\n')
+    .filter(file => file && file !== '.changeset/README.md');
+  const pending = await Promise.all(
+    files.map(async file =>
+      requestsRelease(file, await readFile(join(dir, file), 'utf8'))
+    )
+  );
 
-  return files.some(file => file && file !== '.changeset/README.md');
+  return pending.includes(true);
 }
 
 async function readPreMode(dir) {

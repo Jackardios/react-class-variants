@@ -7,7 +7,10 @@ import {
   doesFirstParentIntroduceVersion,
   planReleasePublish,
 } from '../scripts/release-publish.mjs';
-import { checkVersionedRelease } from '../scripts/release-dry-run.mjs';
+import {
+  checkVersionedRelease,
+  requestsRelease,
+} from '../scripts/release-dry-run.mjs';
 import {
   extractReleaseNotes,
   sanitizeNpmCliEnv,
@@ -344,6 +347,16 @@ describe('release dry run', () => {
         nextVersion: '2.0.0-alpha.14',
       })
     ).toMatch(/keeps 2\.0\.0-alpha\.14/);
+  });
+
+  it('does not expect a release from an empty changeset', () => {
+    expect(requestsRelease('.changeset/empty.md', '---\n---\n')).toBe(false);
+    expect(
+      requestsRelease(
+        '.changeset/fix.md',
+        "---\n'react-class-variants': patch\n---\n\nFix it.\n"
+      )
+    ).toBe(true);
   });
 
   it('rejects a version that is already on npm', () => {
