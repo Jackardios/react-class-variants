@@ -3,6 +3,54 @@ import { describe, expect, it } from 'vitest';
 import { defineConfig, hasOwnProperty, recipe, variantOptions } from '../src';
 
 describe('prototype-named keys', () => {
+  it('does not expose a mutable prototype shared by slot maps', () => {
+    const first = recipe({ slots: { root: 'a' } })();
+    const second = recipe({ slots: { icon: 'b' } })();
+    const prototype = Object.getPrototypeOf(first);
+    if (prototype !== null && prototype === Object.getPrototypeOf(second)) {
+      expect(Object.isFrozen(prototype)).toBe(true);
+    }
+  });
+
+  it.each(['base', 'variant', 'compound', 'override'])(
+    'ignores inherited numeric keys in %s slot classes and later cache hits',
+    source => {
+      const button = defineConfig({
+        merge: value => value.toUpperCase(),
+      }).recipe({
+        slots: { root: 'btn', icon: 'icon' },
+        variants: {
+          active: { true: source === 'variant' ? { root: 'on' } : {} },
+        },
+        compoundVariants:
+          source === 'compound'
+            ? [{ active: true, className: { root: 'on' } }]
+            : [],
+      });
+      const slots = button({
+        active: true,
+        slotClassNames: source === 'override' ? { root: 'extra' } : undefined,
+      });
+      const previous = Object.getOwnPropertyDescriptor(Array.prototype, '1');
+      let result;
+      try {
+        Object.defineProperty(Array.prototype, '1', {
+          configurable: true,
+          writable: true,
+          value: 'inherited',
+        });
+        result = slots.icon();
+      } finally {
+        if (previous) Object.defineProperty(Array.prototype, '1', previous);
+        else Reflect.deleteProperty(Array.prototype, '1');
+      }
+      expect([result, button({ active: true }).icon()]).toEqual([
+        'ICON',
+        'ICON',
+      ]);
+    }
+  );
+
   it('ignores prototype-named slot override keys in lean mode', () => {
     const tabs = recipe({
       slots: { root: 'flex', icon: 'size-4' },

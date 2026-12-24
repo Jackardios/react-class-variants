@@ -49,7 +49,9 @@ import {
 const emptySlotClassTable: SlotClassTable = [];
 // Slots objects inherit nothing by name, like a null-prototype record, but keep
 // V8 fast properties.
-const slotsPrototype: object = /* @__PURE__ */ Object.create(null);
+const slotsPrototype: object = /* @__PURE__ */ Object.freeze(
+  Object.create(null)
+);
 
 function normalizeSlotLeaf(
   value: ClassNameValue | undefined,
@@ -85,7 +87,7 @@ function compileSlotClassTable(
     );
   }
 
-  const classNames = new Array<string | undefined>(slotNames.length);
+  const classNames = slotNames.map<string | undefined>(() => undefined);
   let hasClassName = false;
 
   for (const slot in value) {
@@ -343,7 +345,9 @@ export function getSlotSelectionState(
   return (
     compiled.resultCache?.get(key) ??
     storeResult(compiled, key, {
-      merged: new Array<string>(compiled.slotNames.length),
+      // Each index must start as an own property. A hole could read an
+      // inherited numeric key as a cache hit.
+      merged: compiled.slotNames.map(() => undefined),
       tables: collectSlotTables(compiled, selection),
     })
   );
@@ -410,13 +414,14 @@ export function createSlotRenderers(
   const slots: Record<string, (input?: Record<string, unknown>) => string> =
     Object.create(slotsPrototype);
 
-  for (
-    let slotIndex = 0;
-    slotIndex < compiled.slotNames.length;
-    slotIndex += 1
-  ) {
-    slots[compiled.slotNames[slotIndex]] = input => {
+  function createRenderer(slotIndex: number) {
+    return (input?: Record<string, unknown>) => {
       if (!input) {
+        // With no overrides a hit can skip all per-call class handling.
+        if (!slotClassNames.length) {
+          const cached = state.merged?.[slotIndex];
+          if (cached !== undefined) return cached;
+        }
         return resolveSlotClassName(compiled, slotIndex, state, slotClassNames);
       }
 
@@ -431,6 +436,10 @@ export function createSlotRenderers(
         input.className as ClassNameValue | undefined
       );
     };
+  }
+
+  for (let index = 0; index < compiled.slotNames.length; index += 1) {
+    slots[compiled.slotNames[index]] = createRenderer(index);
   }
 
   return slots;

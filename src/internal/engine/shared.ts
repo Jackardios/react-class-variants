@@ -75,7 +75,7 @@ export type SlotCompiledRecipe = CompiledRecipeBase<SlotClassTable> & {
 // What one selection resolves to: the class tables it applies, and (with the
 // result cache on) the merged class name of each slot rendered so far.
 export type SlotSelectionState = {
-  readonly merged: string[] | undefined;
+  readonly merged: (string | undefined)[] | undefined;
   readonly tables: readonly SlotClassTable[];
 };
 
