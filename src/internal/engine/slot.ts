@@ -322,7 +322,8 @@ function collectSlotTables(
     }
   }
 
-  return tables;
+  // Slots objects and cache entries retain it (see compileVariants).
+  return tables.slice();
 }
 
 // Looks up or builds the state of one selection. Cached under the same
@@ -341,10 +342,9 @@ export function getSlotSelectionState(
   const key = buildSelectionKey(selection);
   return (
     compiled.resultCache?.get(key) ??
-    // Sized exactly, because entries stay in the cache (see compileVariants).
     storeResult(compiled, key, {
       merged: new Array<string>(compiled.slotNames.length),
-      tables: collectSlotTables(compiled, selection).slice(),
+      tables: collectSlotTables(compiled, selection),
     })
   );
 }

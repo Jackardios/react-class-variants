@@ -69,7 +69,8 @@ export function buildSelectionKey(
       // with genuine string tokens. Collisions between distinct garbage values
       // are harmless: property lookups coerce identically (named variants) or
       // every non-`true` value resolves to falseClass (boolean variants), so
-      // colliding keys always map to identical output.
+      // colliding keys map to identical output, unless a compound of a boolean
+      // variant selects such a garbage value, which the types rule out.
       let coerced: string;
       try {
         coerced = String(value);

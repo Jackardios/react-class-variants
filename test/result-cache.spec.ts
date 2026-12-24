@@ -238,7 +238,8 @@ describe('result cache', () => {
 
         for (const tone of Object.keys(tones)) badge({ tone }).root();
         merge.mockClear();
-        expect(badge({ tone: 't100' }).root()).toBe('flex bg-100');
+        // Everything after the first entry is still there.
+        for (const tone of Object.keys(tones).slice(1)) badge({ tone }).root();
         expect(merge).not.toHaveBeenCalled();
         expect(badge({ tone: 't0' }).root()).toBe('flex bg-0');
         return merge.mock.calls.length;
