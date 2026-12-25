@@ -11,6 +11,7 @@ import {
 import { createRenderFixtures } from '../fixtures/react.mjs';
 import {
   complexSlotConfig,
+  compoundSlotConfig,
   makeComplexSlotConfig,
   makeSimpleSlotConfig,
   simpleSlotConfig,
@@ -30,6 +31,7 @@ export function createRuntimeBenchFixtures({ createElement, recipe, styled }) {
   const complexRecipe = recipe(complexRootConfig);
   const simpleSlotRecipe = recipe(simpleSlotConfig);
   const complexSlotRecipe = recipe(complexSlotConfig);
+  const compoundSlotRecipe = recipe(compoundSlotConfig);
   const simpleComponent = styled('button', simpleRecipe);
   const complexComponent = styled('button', complexRecipe);
   const simpleRenderComponent = styled('button', simpleRecipe, {
@@ -48,6 +50,7 @@ export function createRuntimeBenchFixtures({ createElement, recipe, styled }) {
     complexRecipe,
     complexRenderComponent,
     complexSlotRecipe,
+    compoundSlotRecipe,
     complexSlots: complexSlotRecipe(slotScenarioInputs.complex),
     renderElement,
     renderFunction,
@@ -226,6 +229,19 @@ export async function measureRuntimeForEnv(targetDir, nodeEnv) {
       () => scenario.simpleSlotRecipe(slotScenarioInputs.simple),
       {
         batchSize: 200,
+        durationMs: 250,
+      }
+    ),
+    slotCreateAndCallAllCompound: benchmarkOps(
+      () => {
+        const slots = scenario.compoundSlotRecipe(slotScenarioInputs.complex);
+        slots.root();
+        slots.label();
+        slots.icon();
+        slots.badge();
+      },
+      {
+        batchSize: 100,
         durationMs: 250,
       }
     ),

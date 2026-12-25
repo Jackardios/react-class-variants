@@ -66,8 +66,17 @@ export type RootCompiledRecipe = CompiledRecipeBase<string> & {
 export type SlotCompiledRecipe = CompiledRecipeBase<SlotClassTable> & {
   base: SlotClassTable;
   mode: 'slot';
+  resultCache?: Map<string, SlotSelectionState>;
+  resultCacheMaxSize: number;
   slotIndex: Readonly<Record<string, number>>;
   slotNames: readonly string[];
+};
+
+// What one selection resolves to: the class tables it applies, and (with the
+// result cache on) the merged class name of each slot rendered so far.
+export type SlotSelectionState = {
+  readonly merged: (string | undefined)[] | undefined;
+  readonly tables: readonly SlotClassTable[];
 };
 
 export type CompiledRecipe = RootCompiledRecipe | SlotCompiledRecipe;
@@ -297,7 +306,9 @@ export function compileVariants<TClassName>(params: {
     }
   }
 
-  return compiledVariants;
+  // An array grown by push() keeps V8's spare capacity (17 slots from the first
+  // element on). slice() drops it from everything a recipe retains.
+  return compiledVariants.slice();
 }
 
 export function buildSelectionLean(

@@ -1,7 +1,10 @@
 import type { SystemOptions } from '../core-types';
-import type { CompiledSelectionValue, RootCompiledRecipe } from './shared';
+import type { CompiledSelectionValue } from './shared';
 
-const DEFAULT_RESULT_CACHE_MAX_SIZE = 500;
+// A root entry is one class string per selection and className.
+export const ROOT_RESULT_CACHE_MAX_SIZE = 500;
+// A slot entry holds a string per slot, but there is only one per selection.
+export const SLOT_RESULT_CACHE_MAX_SIZE = 100;
 // Cache-key tokens are self-delimiting: undefined/true/false encode as one
 // control character, strings free of the control characters `\x00`-`\x04` as
 // `<value>\x00` (the hot path — one short scan, one concat), and everything
@@ -31,23 +34,23 @@ function hasCacheUnsafeChar(value: string): boolean {
 export function resolveResultCacheMaxSize(
   validate: boolean,
   merge: ((className: string) => string) | undefined,
-  cache: SystemOptions['cache']
+  cache: SystemOptions['cache'],
+  defaultMaxSize: number
 ): number {
   if (validate || !merge || cache === false) return 0;
   if (cache === undefined || cache === true) {
-    return DEFAULT_RESULT_CACHE_MAX_SIZE;
+    return defaultMaxSize;
   }
   const { maxSize } = cache;
-  if (maxSize === undefined) return DEFAULT_RESULT_CACHE_MAX_SIZE;
+  if (maxSize === undefined) return defaultMaxSize;
   // Infinity stays Infinity (unbounded); NaN and sizes below 1 disable it.
   return maxSize >= 1 ? Math.floor(maxSize) : 0;
 }
 
-function appendSelectionKey(
-  prefix: string,
+export function buildSelectionKey(
   selection: readonly CompiledSelectionValue[]
 ): string {
-  let key = prefix;
+  let key = '';
   for (let index = 0; index < selection.length; index += 1) {
     const value = selection[index];
     if (value === undefined) {
@@ -66,7 +69,8 @@ function appendSelectionKey(
       // with genuine string tokens. Collisions between distinct garbage values
       // are harmless: property lookups coerce identically (named variants) or
       // every non-`true` value resolves to falseClass (boolean variants), so
-      // colliding keys always map to identical output.
+      // colliding keys map to identical output, unless a compound of a boolean
+      // variant selects such a garbage value, which the types rule out.
       let coerced: string;
       try {
         coerced = String(value);
@@ -83,15 +87,15 @@ export function buildRootResultCacheKey(
   selection: readonly CompiledSelectionValue[],
   className: string
 ): string {
-  return appendSelectionKey('', selection) + className;
+  return buildSelectionKey(selection) + className;
 }
 
 // FIFO eviction keeps the cache-hit path a pure Map.get (no per-hit reordering).
-export function storeResult(
-  compiled: RootCompiledRecipe,
+export function storeResult<TValue>(
+  compiled: { resultCache?: Map<string, TValue>; resultCacheMaxSize: number },
   key: string,
-  value: string
-): string {
+  value: TValue
+): TValue {
   let cache = compiled.resultCache;
   if (!cache) {
     cache = new Map();

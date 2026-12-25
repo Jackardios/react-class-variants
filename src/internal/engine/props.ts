@@ -18,20 +18,23 @@ export type NormalizedResolveOptions = {
   readonly propAliasEntries?: readonly (readonly [string, string])[];
 };
 
-// Input keys the copy loop leaves out of resolvedProps: the public alias keys
-// (see NormalizedResolveOptions.aliasKeys) plus, for `styled()`, the keys it
-// reads from the raw props itself. A null-prototype record built once per
-// recipe options or styled() call, so the loop pays one property read per key.
+// A set of input keys as a null-prototype record, built once per recipe,
+// resolve options, or styled() call, so a lookup is one property read.
 export type SkipKeys = Readonly<Record<string, true>>;
 
-export function createSkipKeys(
-  keys: readonly string[],
-  extra?: SkipKeys
-): SkipKeys {
+export function createSkipKeys(keys: readonly string[]): SkipKeys {
   const skip = createNullProtoRecord<true>();
   for (const key of keys) skip[key] = true;
-  for (const key in extra) skip[key] = true;
   return skip;
+}
+
+// Keys no prop bag copies: variants, slotClassNames, and '__proto__', whose
+// assignment would swap the prototype of resolvedProps instead of copying data.
+export function getNeverCopiedKeys(compiled: CompiledRecipe): string[] {
+  const keys = compiled.variantTable.map(variant => variant.key);
+  keys.push('__proto__');
+  if (compiled.mode === 'slot') keys.push('slotClassNames');
+  return keys;
 }
 
 export function createResolvedProps(
@@ -39,21 +42,18 @@ export function createResolvedProps(
   input: Record<string, unknown> | undefined,
   options: NormalizedResolveOptions | undefined,
   selection: readonly CompiledSelectionValue[],
-  skip: SkipKeys | undefined = options?.aliasKeys
+  // getNeverCopiedKeys(), plus the keys `styled()` reads from the raw props.
+  skip: SkipKeys
 ) {
   const resolvedProps: Record<string, unknown> = {};
 
   if (input) {
-    const variantIndex = ensureVariantIndex(compiled);
+    const aliasKeys = options?.aliasKeys;
 
     for (const key in input) {
       if (!hasOwnKey(input, key)) continue;
-      // Assigning an own '__proto__' input key (e.g. from JSON.parse) would
-      // swap the prototype of resolvedProps instead of copying data; drop it.
-      if (key === '__proto__') continue;
-      if (compiled.mode === 'slot' && key === 'slotClassNames') continue;
-      if (variantIndex[key] !== undefined) continue;
-      if (skip !== undefined && skip[key] === true) continue;
+      if (skip[key] === true) continue;
+      if (aliasKeys !== undefined && aliasKeys[key] === true) continue;
       resolvedProps[key] = input[key];
     }
 

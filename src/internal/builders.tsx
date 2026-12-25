@@ -18,6 +18,7 @@ import type {
 } from './react-types';
 import {
   createSkipKeys,
+  getNeverCopiedKeys,
   normalizeResolveOptions,
   type NormalizedResolveOptions,
   type SkipKeys,
@@ -347,14 +348,15 @@ function createSlotViewComponent(
       classes: createSlotRenderers(
         compiled,
         resolved.selection,
-        resolved.slotClassNames
+        resolved.slotClassNames,
+        resolved.state
       ),
       host: createHostView({
         children: rawProps.children as ReactNode,
         className: resolveSlotClassName(
           compiled,
           hostSlotIndex,
-          resolved.selection,
+          resolved.state,
           resolved.slotClassNames,
           rawProps.className as ClassNameValue | undefined
         ),
@@ -387,10 +389,11 @@ export function createStyled(
   );
   // Slotted recipes always have a view (checked in react.ts).
   const isView = Boolean(options?.view);
-  const skip = createSkipKeys(
-    [...(isView ? viewSkipKeys : []), ...(forwardRender ? [] : ['render'])],
-    resolveOptions?.aliasKeys
-  );
+  const skip = createSkipKeys([
+    ...getNeverCopiedKeys(compiled),
+    ...(isView ? viewSkipKeys : []),
+    ...(forwardRender ? [] : ['render']),
+  ]);
   let Component: FunctionComponent<Record<string, unknown>>;
 
   if (compiled.mode === 'slot') {

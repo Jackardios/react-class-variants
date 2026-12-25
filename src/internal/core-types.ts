@@ -8,8 +8,9 @@ export type ValidateMode = 'never' | 'always';
 // under `exactOptionalPropertyTypes`.
 export interface SystemOptions {
   /**
-   * Memoizes root recipe results when `merge` is set in lean mode. On by
-   * default; `false` turns it off, and `{ maxSize }` bounds it (default 500).
+   * Memoizes resolved class names when `merge` is set in lean mode. On by
+   * default; `false` turns it off, and `{ maxSize }` bounds the entries kept
+   * per recipe (default 500 for root recipes, 100 for slotted ones).
    */
   cache?: boolean | { maxSize?: number | undefined } | undefined;
   /**

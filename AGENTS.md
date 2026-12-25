@@ -183,7 +183,7 @@ Published types support TypeScript `5.4+` (the declarations use `NoInfer`). `pnp
 - `src/internal/engine/shared.ts`: compiled recipe types, the `RecipeRuntime` strategy, variant compilation, and selection builders
 - `src/internal/engine/compounds.ts`: flat compound-variant compilation and matching
 - `src/internal/engine/props.ts`: `resolve()` option normalization, prop aliases, and forwarded props
-- `src/internal/engine/cache.ts`: lean root result cache and its key encoding
+- `src/internal/engine/cache.ts`: lean result cache (root class names, slot selection states) and its key encoding
 
 Lean and validating recipes share one engine. Small validation checks are guarded by `compiled.validate` (at compile time and on each call); per-call validation lives in the validating `RecipeRuntime` object, which only `recipe.ts` references, so a bundle that only uses the default `recipe()` never contains it. `defaultRecipeFactory` is marked `/* @__PURE__ */` so helper-only imports drop the engine. `scripts/test-built-runtime.mjs` asserts both.
 

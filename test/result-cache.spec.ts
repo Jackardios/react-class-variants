@@ -157,38 +157,114 @@ describe('result cache', () => {
     expect(() => button({ className: 42 } as never)).toThrow();
   });
 
-  it('does not cache slot recipes, so slot merges always run', () => {
-    const merge = vi.fn(dedup);
-    const { recipe: configured } = defineConfig({ merge, cache: true });
-    const button = configured({
+  describe('slotted recipes', () => {
+    const slotConfig = {
       slots: { root: 'flex flex', icon: 'size-4 size-4' },
       variants: {
         tone: {
-          primary: { root: 'bg-blue bg-blue', icon: 'text-blue text-blue' },
+          primary: { root: 'bg-a bg-a', icon: 'text-a' },
+          secondary: { root: 'bg-b' },
         },
+        big: { true: { root: 'p-4', icon: 'size-6' } },
       },
+      compoundVariants: [
+        { tone: 'primary', big: true, className: { icon: 'ring ring' } },
+      ],
+    } as const;
+
+    it('merges each slot once per selection', () => {
+      const merge = vi.fn(dedup);
+      const button = defineConfig({ merge }).recipe(slotConfig);
+
+      for (let call = 0; call < 3; call += 1) {
+        const slots = button({ tone: 'primary', big: true });
+        expect(slots.root()).toBe('flex bg-a p-4');
+        expect(slots.icon()).toBe('size-4 text-a size-6 ring');
+        expect(slots.root({})).toBe('flex bg-a p-4');
+      }
+      expect(merge).toHaveBeenCalledTimes(2);
+
+      expect(button({ tone: 'secondary' }).root()).toBe('flex bg-b');
+      expect(merge).toHaveBeenCalledTimes(3);
     });
 
-    const slots = button({
-      tone: 'primary',
-      slotClassNames: { root: 'p-2 p-2' },
-    });
-    expect(slots.root()).toBe('flex bg-blue p-2');
-    expect(slots.icon()).toBe('size-4 text-blue');
-    expect(slots.root()).not.toBe(slots.icon());
+    it('shares entries between recipe calls and slot variant overrides', () => {
+      const merge = vi.fn(dedup);
+      const button = defineConfig({ merge }).recipe(slotConfig);
 
-    const callsAfterFirst = merge.mock.calls.length;
-    const next = button({
-      tone: 'primary',
-      slotClassNames: { root: 'p-2 p-2' },
+      const slots = button({ tone: 'primary' });
+      expect(slots.root({ tone: 'secondary' })).toBe('flex bg-b');
+      expect(slots.root()).toBe('flex bg-a');
+      expect(button({ tone: 'secondary' }).root()).toBe('flex bg-b');
+      expect(merge).toHaveBeenCalledTimes(2);
     });
-    expect(next.root()).toBe('flex bg-blue p-2');
-    expect(next.icon()).toBe('size-4 text-blue');
-    // The result cache only memoizes root recipes; per-slot merges on short
-    // strings are already cheap, so slot resolution runs merge every time.
-    expect(merge.mock.calls.length).toBeGreaterThan(callsAfterFirst);
 
-    expect(slots.root({ className: 'mt-1' })).toBe('flex bg-blue p-2 mt-1');
+    it('never stores classes added by slotClassNames or a slot className', () => {
+      const merge = vi.fn(dedup);
+      const button = defineConfig({ merge }).recipe(slotConfig);
+      const slots = button({
+        tone: 'primary',
+        slotClassNames: { root: 'p-2 p-2' },
+      });
+
+      expect(slots.root()).toBe('flex bg-a p-2');
+      expect(slots.root()).toBe('flex bg-a p-2');
+      expect(merge).toHaveBeenCalledTimes(2);
+
+      // The slot without an added class still uses the cache.
+      expect(slots.icon()).toBe('size-4 text-a');
+      expect(slots.icon()).toBe('size-4 text-a');
+      expect(merge).toHaveBeenCalledTimes(3);
+
+      expect(slots.icon({ className: 'mt-1' })).toBe('size-4 text-a mt-1');
+      expect(slots.icon()).toBe('size-4 text-a');
+
+      expect(button({ tone: 'primary' }).root()).toBe('flex bg-a');
+    });
+
+    it('evicts the oldest selections, keeping 100 by default', () => {
+      const tones = Object.fromEntries(
+        Array.from({ length: 101 }, (_value, index) => [
+          `t${index}`,
+          { root: `bg-${index}` },
+        ])
+      );
+      const callsForRepeatedFirst = (cache?: { maxSize: number }) => {
+        const merge = vi.fn(dedup);
+        const badge = defineConfig({ merge, cache }).recipe({
+          slots: { root: 'flex' },
+          variants: { tone: tones },
+        });
+
+        for (const tone of Object.keys(tones)) badge({ tone }).root();
+        merge.mockClear();
+        // Everything after the first entry is still there.
+        for (const tone of Object.keys(tones).slice(1)) badge({ tone }).root();
+        expect(merge).not.toHaveBeenCalled();
+        expect(badge({ tone: 't0' }).root()).toBe('flex bg-0');
+        return merge.mock.calls.length;
+      };
+
+      expect(callsForRepeatedFirst()).toBe(1);
+      expect(callsForRepeatedFirst({ maxSize: 101 })).toBe(0);
+    });
+
+    it('runs merge on every slot call when the cache is off', () => {
+      for (const options of [
+        { cache: false },
+        { validate: 'always' },
+      ] as const) {
+        const merge = vi.fn(dedup);
+        const button = defineConfig({ merge, ...options }).recipe({
+          slots: { root: 'flex flex' },
+        });
+        const slots = button();
+
+        expect(slots.root()).toBe('flex');
+        expect(slots.root()).toBe('flex');
+        expect(merge).toHaveBeenCalledTimes(2);
+      }
+    });
   });
 
   it('distinguishes boolean true from the string "true" in the cache key', () => {
